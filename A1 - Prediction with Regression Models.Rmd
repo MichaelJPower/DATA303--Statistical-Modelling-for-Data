@@ -1,0 +1,268 @@
+---
+title: "DATA 303/473 Assignment 1"
+date: "Due 1159pm Friday 14 March 2025"
+output:
+  pdf_document:
+    df_print: paged
+editor_options: 
+  chunk_output_type: console
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning=FALSE, message=FALSE)
+```
+
+## Instructions
+
+*  Prepare your assignment using Rmarkdown
+*  **Submit your solutions in two files: an Rmarkdown file named e.g. `a1.Rmd` and the PDF file named `a1.pdf` that results from knitting the Rmd file.  The Rmarkdown file (`tut1sol.Rmd`) used to create the Tutorial 1 Solutions is provided in the Tutorial Solutions section of Nuku as an example for you to follow should you wish.**
+*  The YAML header of your Rmarkdown file must contain your name and ID number in the author field, and should have the output format set to `pdf_document`. For example:
+
+```{r eval=FALSE}
+---
+title: "DATA 303/473 Assignment 1"
+author: "Michael Power, 300571845"
+date: "Due: 14 March 2025"
+output: pdf_document
+---
+```
+*  While you are developing your code you may find it easiest to have the output set to `html_document`, but change it to `pdf_document` when you submit.
+*  In your submission, embed any executable R code in code chunks, and make sure both the R code and the output is displayed correctly when you knit the document.
+*  If there are any R code errors, then the Rmarkdown file will not knit, and no output will be created at all. So if you can't get your code to work, but want to show your attempted code, then put `error=TRUE` in the header of the R code chunk that is failing.
+
+````
+```{r, error=TRUE}`r ''`
+your imperfect R code
+```
+````
+
+*  Title each question answer with its question numbers as `Q1.`, `Q2`,... instead of `1.`,`2.`,....
+*  Where you are asked to perform a hypothesis test, state the hypotheses being tested and give the test statistic, p-value and conclusion.
+
+\newpage
+
+## Assignment 1 Questions
+
+
+**Q1. (33 marks)**   Data on selected used car sales in India were obtained from the CarDekho website (https://www.cardekho.com/).  The car sales occurred between 1983 and 2020.  The data are available in the dataset `cardekho.csv` and include the variables: 
+
+*  `price`: Selling price in thousand Indian Rupees (INR)
+*  `make`: Car make grouped into eight categories: `Ford`, `Honda`, `Hyundai`, `Mahindra`, `Maruti`, `Tata`, `Toyota`, `Other`
+*  `kms`: Kilometres driven (x 1000)
+*  `fuel`: Fuel type: `Diesel` or `Petrol`
+*  `seller`:  Seller type: `Dealer`, `Individual` or `Trustmark Dealer`
+*  `tx`:  Transmission type: `Automatic` or `Diesel`
+*  `owner`:  Current owner is: `First`, `Second` or `Third or above` owner
+*  `mileage`:  Fuel economy in kilometres per litre (kmpl)
+*  `esize`:  Engine size in cubic centimetres (CC)
+*  `power`: Maximum engine power in brake horse power (bhp) 
+
+We will analyse the data with `price` as the response variable and the rest of the variables listed above as predictors.
+
+a.   **(3 marks)** Obtain a summary of the variables in the `cardekho.csv` dataset.  Based on the results:  
+    i)  Identify any numerical variables (if any) that may have obviously incorrect values.   
+    ii) Identify any variables (if any) that have missing observations. 
+    
+```{r}
+cardekho <- read.csv("cardekho.csv")
+
+summary(cardekho)
+```
+
+i) The min for power and mileage are both 0, which has to be incorrect as it would 
+not be possible for a car to have 0 bhp or 0 kmpl. 
+
+  The max kms is over 2.36 million kms. While this is theoretically possible it is 
+  very unlikely and is more likely an incorrect value.
+
+ii) There are 214 missing observations in both mileage and esize and 208 missing 
+observations in power.
+
+Data cleaning is done to filter out some observations and a new dataset, `cardekho2.csv,` (available on Nuku) is created. This new dataset should be used to answer the rest of Question 1. 
+
+b.  **(4 marks)**  Read in the `cardekho2.csv` dataset and create a scatterplot matrix of all numerical variables in the dataset. 
+    i)  Identify any predictors (if any) that have a non-linear relationship with the response variable `price`. 
+    ii) Will there be a need to apply a transformation to the response variable `price` when fitting a linear regression model?  Explain your answer briefly. 
+    
+```{r}
+cardekho2 <- read.csv("cardekho2.csv")
+library(dplyr)
+library(psych)
+cardekho2%>%
+  select(where(is.numeric))%>%
+  pairs.panels(method = "spearman",
+               hist.col = "lightgreen",
+               density = TRUE,
+               ellipses = FALSE
+               )
+```
+    
+i) The scatterplot matrix shows possible non-linear relationships between the response variable
+(price) and the predictors mileage, esize, and power.
+
+ii) The response variable is very skewed. A transformation of price should be 
+done to deal with its non-normality. 
+    
+c.  **(3 marks)**  Fit a linear model for `price` including all predictors with no transformations or interactions.  Present a summary of the model in a table.  Give an estimate of $\sigma^2$, the error variance.
+
+```{r}
+fit1 <- lm(price ~ make + kms + fuel + seller + tx + owner + mileage + esize + 
+             power, data = cardekho2)
+library(pander)
+pander(summary(fit1), caption = "")
+```
+
+$\sigma^2$ = 203581.44
+
+d.  **(2 marks)**  Give the values of each of the predictor variables for a car whose predicted  price, $\widehat{E[Y|\mathbf{X}]}$, equals the intercept $\hat\beta_0= -745843.41$ INR. 
+
+All numerical values (kms, mileage, esize, power) = 0
+
+All categorical predictors (makeHonda, makeHyundai, makeMahindra, makeMaruti, 
+makeOther, makeToyota, makeTata, fuelPetrol, sellerIndividual, sellerTrustmark Dealer, 
+txManual, ownerSecond, ownerThird or above) are at their baseline level and = 0.
+
+Since no used car in the dataset is likely to have zero mileage, zero power, zero kms,
+zero esize and belong to a baseline category, interpreting the intercept as an actual car price 
+is not appropriate
+
+e.  **(4 marks)**  Based on the model fitted in part (c), give an interpretation of the coefficient for:
+    i) `makeMahindra`
+    ii) `kms`
+    
+i) The expected price for the make Mahindra is higher than that of the baseline 
+car make (ford) by 108300 INR, when all other predictors are kept constant.
+
+ii) An increase in 1000kms driven is associated with a reduction in expected 
+price by -1586 INR, holding all other predictors constant.
+
+f.  **(3 marks)**  Obtain 98\% conﬁdence and prediction intervals for the last three observations in the dataset.  Explain brieﬂy why the prediction intervals are wider than the conﬁdence intervals.
+
+```{r}
+xdata <- subset(tail(cardekho2,3), select = -c(price))
+
+library(pander)
+pander(predict(fit1, newdata = xdata, interval = "confidence", level = 0.98),
+       digits = 2, caption ="Confidence Intervals")
+
+pander(predict(fit1, newdata = xdata, interval = "prediction", level = 0.98),
+       digits = 2, caption ="Prediction Intervals")
+```
+
+The prediction intervals are substantially wider than the confidence intervals, 
+reflecting greater uncertainty about the price of an individual used car compared 
+to uncertainty about the average price of several used cars.
+
+g. **(4 marks)** Use the plot function to carry out residual diagnostics for the model you ﬁtted in part (c). Comment on what the residual plots indicate about regression assumptions or the existence of inﬂuential observations.
+
+```{r}
+par(mfrow = c(2,2))
+plot(fit1)
+```
+
+There is evidenve of non-linearity (residuals vs fitted plot), non-normallity 
+(QQ-plot) and non-constant variance (scale-location plot). There are highly 
+influential observations at 7732, 2935, and 2361 (Residuals vs Leverage plot)
+
+h. **(4 marks)** Perform hypothesis tests in R to test the assumptions of normality and constant variance in the errors. Do the results conﬁrm the conclusions you reached in part (g) about these
+assumptions? In your response, include the hypotheses being tested in each test.
+
+```{r}
+ks.test(fit1$res, "pnorm")
+library(lmtest)
+bptest(fit1)
+```
+
+KS-test:
+
+• Null Hypothesis (H0): The sample comes from a normal distribution.
+
+• Alternative Hypothesis (H1): The sample does not come from a normal distribution. 
+
+Breush-Pagan test:
+
+• Null Hypothesis (H0): Homoscedasticity is present (the residuals are distributed with equal variance)
+
+• Alternative Hypothesis (H1): Heteroscedasticity is present (the residuals are not distributed with equal
+variance)
+
+Both tests reject their respective null hypotheses, confirming departure from the assumptions of normality and constant variance.
+
+i. **(2 marks)** Use the VIF statistic to check whether or not there is evidence of severe multicollinearity among the predictors. Comment on the results.
+
+```{r}
+car::vif(fit1)
+```
+
+There is no evidence of severe multicollinearity among predictors since all 
+values of GVIFˆ(1/(2*Df)) are less than 10.
+
+j. **(4 marks)** Based on a global usefulness test, is it worth going on to further analyse and interpret a model of `price` against each of the predictors? Carry out the test, give the conclusion and justify
+your answer.
+
+```{r}
+summary(fit1)
+```
+
+$$H_0 :  \beta_1 = \beta_2 = ... = \beta_{17} = 0$$
+vs
+$$H_1 : At \;least\; one\; \beta_j \neq 0, j = 1,...,17$$
+
+
+We find F = 1019 with 17 and 7779 degrees of freedom and p-value < 2.2e-16. There 
+is strong evidence to reject H0 and no evidence that all regresion coefficents 
+are zero in the population. Therefore it is worth going on to furthur analyse 
+and interpret a model of price against the predictors.
+\newpage
+
+**Q2. (7 marks)**  Data were collected on the fatty acid composition of 572 olive oil samples from Italy.  There was interest in investigating the relationship between palmitic acid, and some of the other constituents: linoleic acid, stearic acid and oleic acid.  The data are available in the file `olive.csv` and were read into R and analysed as follows:
+
+```{r, fig.align='center'}
+olive<-read.csv("olive.csv", header=T)
+str(olive)
+```
+
+```{r}
+fit2<-lm(palmitic ~ linoleic + stearic, data=olive)
+summary(fit2)
+```
+
+```{r}
+fit3<-lm(palmitic ~ linoleic + stearic + oleic, data=olive)
+summary(fit3)
+```
+a. **(2 marks)**  In the `fit2` model, the coefficient for `linoleic` is positive, while it is negative in the  `fit3` model. Making reference to the scatterplot matrix, give a possible explanation for the change in sign for the linoleic acid coefficient. 
+
+The change in sign for the linoleic acid is due to multicollinearity with oleic acid. 
+The scatterplot matrix shows a strong negative correlation between linoleic and oleic. 
+In fit2, where oleic is omitted, the model incorrectly attributes some of oleic's 
+effect to linoleic, resulting in a positive coefficient. When oleic is added in 
+fit3, the model corrects for this, resulting in a correct negative coefficient.
+
+b. **(2 marks)**  Use the model in `fit3` to obtain 95\% confidence and prediction intervals of `palmitic` for an olive oil sample with:
+    * `linoleic`= 0.7
+    * `stearic` = 3.2
+    * `oleic`= 79.5
+    
+```{r}
+library(pander)
+pander(predict(fit3, data.frame(linoleic= 0.7, stearic = 3.2, oleic = 79.5),interval="confidence" ),
+       caption = "Confidence Intervals")
+
+pander(predict(fit3, data.frame(linoleic= 0.7, stearic = 3.2, oleic = 79.5),interval="prediction"), 
+       caption = "Prediction Intervals")
+```
+    
+c. **(1 mark)** If all regression assumptions hold, what other condition would have to be met for the prediction in part (b) to be valid. 
+
+For prediction intervals, the validity of results depends strongly on the 
+condition that the error terms are normally distributed.
+
+d. **(2 marks)** Some of the olive oil samples originated from the same region of Italy.  What regression assumption is violated in this case? Explain your answer briefly. 
+
+The assumption of independence does not hold as olive oil samples from the same 
+region can be the same plant or offspring of plant, which would most likely give 
+them the same or similar acid compositions.
+
+**Assignment total: 40 marks**
+

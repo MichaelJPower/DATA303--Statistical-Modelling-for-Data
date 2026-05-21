@@ -1,0 +1,410 @@
+---
+title: "DATA 303/473 Assignment 2"
+date:   "Due 1159pm Friday 4 April"
+output:
+  pdf_document: 
+    df_print: paged
+editor_options: 
+  chunk_output_type: console
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning=FALSE, message=FALSE)
+```
+## Assignment Questions
+
+**Q1.(20 marks)**   We'll continue to use the CarDekho data from Assignment 1. As a reminder the variables in the `cardekho2.csv` dataset are: 
+
+*  `price`: Selling price in thousand Indian Rupees (INR)
+*  `make`: Car make grouped into eight categories: `Ford`, `Honda`, `Hyundai`, `Mahindra`, `Maruti`, `Tata`, `Toyota`, `Other`
+*  `kms`: Kilometres driven (x 1000)
+*  `fuel`: Fuel type: `Diesel` or `Petrol`
+*  `seller`:  Seller type: `Dealer`, `Individual` or `Trustmark Dealer`
+*  `tx`:  Transmission type: `Automatic` or `Manual`
+*  `owner`:  Current owner is: `First`, `Second` or `Third or above` owner
+*  `mileage`:  Fuel economy in kilometres per litre (kmpl)
+*  `esize`:  Engine size in cubic centimetres (CC)
+*  `power`: Maximum engine power in brake horse power (bhp) 
+
+The residual diagnostic plot showed evidence of non-linear relationships between `price` and some predictors, non-normality and non-constant variance.  To address non-normality and non-constant variance, use `log(price)` as the response variable for this assignment.
+
+a.  **(3 marks)**  Using `cardekho2.csv`, fit a model with `log(price)` as the response variable and include all predictors without transformations or interactions.  Use the plot function to carry out residual diagnostics for your ﬁtted model. Based on these plots, are there any observations you might consider excluding from further analysis?  Explain your answer briefly.
+
+```{r}
+library(pander)
+cardekho2 <- read.csv("cardekho2.csv")
+
+fit1<-lm(log(price) ~ make + kms + fuel + seller + tx + owner + mileage + esize + power,
+         data = cardekho2)
+
+par(mfrow = c(2,2))
+plot(fit1)
+```
+
+Observation #2361 should be strongly considered for exclusion due to its very high 
+leverage and influence. It is far outside Cook's Distance threshold and deviates highly from 
+the cluster in all the other plots. 
+
+Observations #2935 and #7732 are also worth considering for exclusion as they are 
+also potential outliars. They have notable influence but not as extreme as #2361. 
+These observations appear as outliars in all plots.
+
+Some data cleaning is done and a new dataset, `cardekho3.csv,` (available on Nuku) is created. **Use this new dataset to answer the rest of Question 1.** 
+
+b.  **(3 marks)** Read in dataset `cardekho3.csv` and fit the same model as in part (a).  Plot the residuals from your fitted model against each of the numerical predictors `kms`, `mileage`, `esize` and `power`. Is there an indication of a non-linear relationships with `log(price)` for any of these predictors? If so, which ones?
+
+```{r}
+cardekho3 <- read.csv("cardekho3.csv")
+
+fit2<-lm(log(price) ~ make + kms + fuel + seller + tx + owner + mileage + esize + power,
+         data = cardekho3)
+
+library(ggplot2)
+cardekho3$.resid<-fit2$residuals
+
+a<-ggplot(cardekho3,aes(x=kms, y=.resid))+
+geom_point()+
+geom_smooth(method='loess')+
+labs(x="Kilometres driven (x 1000)", y="Residuals")+
+theme_bw()
+
+b<-ggplot(cardekho3,aes(x=mileage, y=.resid))+
+geom_point()+
+geom_smooth(method='loess')+
+labs(x="Fuel economy in kilometres per litre (kmpl)", y="Residuals")+
+theme_bw()
+
+c<-ggplot(cardekho3,aes(x=esize, y=.resid))+
+geom_point()+
+geom_smooth(method='loess')+
+labs(x="Engine size in cubic centimetres (CC)", y="Residuals")+
+theme_bw()
+
+d<-ggplot(cardekho3,aes(x=power, y=.resid))+
+geom_point()+
+geom_smooth(method='loess')+
+labs(x="Maximum engine power in brake horse power (bhp)", y="Residuals")+
+theme_bw()
+
+library(gridExtra)
+grid.arrange(a,b,c,d, nrow=2)
+```
+
+There is indication of non-linear patterns in kms, esize, and power.
+
+c.  **(3 marks)** Based on the model fitted in part (b), give an interpretation for the effect of the predictor `tx` on **price** when all other predictors are held constant.
+
+```{r}
+pander(summary(fit2), caption="")
+```
+
+We calculate $e^{-0.2311}-1$ = -0.2063. Therefore, we expect price to decrease 
+by a multiplicative factor of 0.2063 (20.63%) when tx is a manual compared to an 
+equivalent car where tx is automatic, when all other predictors are held constant.
+
+d.  **(4 marks)**  Based on the dataset and model in part(b), provide two plots that give graphical evidence that a log transformation is the most appropriate transformation for `kms` in a model for `log(price)`.  Explain your reasoning briefly.
+
+```{r}
+fit3 <- lm(log(price) ~ make + log(kms) + fuel + seller + tx + owner + mileage + 
+             esize + power, data = cardekho3)
+
+library(jtools)
+e<-effect_plot(fit2, kms, plot.points=TRUE, interval=TRUE, colors = "blue")
+f<-effect_plot(fit3, kms, plot.points=TRUE, interval=TRUE, colors = "blue")
+library(gridExtra)
+grid.arrange(e,f, nrow=1)
+
+```
+
+The first plot shows the effect of kms on log(price) and the second plot shows the 
+effect of log(kms) on log(price). Using log(kms) has resulted in a more linear and 
+stable relationship with log(price). This supports that using a log transformation 
+on kms is more appropriate for kms in this model.
+
+e. **(3 marks)** Apply stepwise regression based on the AIC criterion for the model in part (b). Are there any predictors you would exclude from the model?  Explain your answer briefly.
+
+```{r}
+step(fit2, direction="both")
+```
+
+Based on AIC, the preffered model includes all predictors (seller, tx, fuel, 
+esize, mileage, make, kms, owner, power). Some predictors such as seller, tx, fuel, 
+and esize only increase the AIC slightly but are still retained as they 
+marginally improve model fit.
+
+f.  **(4 marks)**  Fit a model you would use to investigate whether the effect of `power` on `log(price)`  depends on the value of `fuel` after accounting for all other predictors.  (*NB:  In your model apply a log-transformation to* `kms`).  Based on your model, give the change in `E(log(price))` associated with a unit increase in `power` for a:
+
+```{r}
+interaction_model<-lm(log(price) ~ make + log(kms) + fuel + seller + tx + owner + 
+                        mileage + esize + power + fuel * power, data = cardekho3)
+
+pander(summary(interaction_model), caption="")
+```
+
+    (i)  Diesel car
+    
+$E(log(price))$ = 0.01224
+    
+    (ii) Petrol car.
+    
+$E(log(price))$ = 0.01224 +  0.001883 = 0.01412
+
+    
+\newpage    
+
+
+**Q2.(20 marks)**  Data were collected on 158 cruise ships in operation around the world in 2013.  Complaints had been raised by customers about overcrowding on cruises and there was interest in investigating whether there was a trend of overcrowding on certain types of ships.  As part of the investigation, a regression analysis was carried out to explore the connection between passenger density (no. of passengers per unit area) and ship characteristics.  The variables in the dataset were:
+
+*  `name`: Ship Name 
+*  `line`: Cruise Line 
+*  `line_grp`: Cruise Line grouped
+*  `age.2013`: Age (as of 2013) 
+*  `tonnage`: Weight of ship (1000s of tonnes)
+*  `passengers.100`: Maximum no. of passengers (100s)
+*  `length`: Length of ship (100s of feet)
+*  `cabins`: No. of passenger cabins (100s) 
+*  `pass.density`: Passenger density (no. of passengers per square foot)
+*  `crew.100`: No. of crew member (100s)  
+
+The data are available in the file `cruise_ship.csv`.  The dataset was imported into R and the scatterplot matrix below was obtained.
+
+```{r, fig.align="center", echo=FALSE, out.width='95%'}
+library(dplyr); library(pander); library(psych); library(car)
+cru<-read.csv("cruise_ship.csv", header=T, stringsAsFactors = TRUE)
+cru<-select(cru, line_grp, age.2013, tonnage, passengers.100,length, 
+            cabins, crew.100,pass.density)
+cru%>% dplyr::select(where(is.numeric))%>%
+pairs.panels(method = "spearman", hist.col = "lightgreen", density = TRUE,   
+             ellipses = FALSE)
+
+```
+
+The scatterplot matrix indicates severe multicollinearity among the predictors `tonnage`, `passengers.100`, `length`, and `crews.100`. These four predictors all relate to the size of a ship, so only a subset will be used.
+
+
+a.  **[8 marks]**  Fit a model for `pass.density` using the predictors `line_grp`, `age.2013`, `length` and `cabins`.  Using residual diagnostic checks, determine whether any transformations of the predictors or response variable are necessary.  Explain your answer, including identification of which predictors you may need to transform. Provide output of any graphical checks or hypothesis tests you perform.
+
+```{r}
+fit4<-lm(pass.density ~ line_grp + age.2013 + length + cabins, data = cru)
+
+par(mfrow = c(2,2))
+plot(fit4)
+```
+
+Residual vs Fitted plot shows a slight non-linearity.
+QQ-plot indicates non-normality as points don’t fall on straight.
+Scale-location shows upwards trend on the right indicating non-constant variance.
+There are no highly influential observations.
+
+```{r}
+ks.test(fit4$res,"pnorm")
+```
+
+```{r}
+library(lmtest)
+ bptest(fit4)
+```
+
+  KS-test:
+ 
+• Null Hypothesis (H0): The sample comes from a normal distribution.
+• Alternative Hypothesis (H1): The sample does not come from a normal distribution.
+
+  Breush-Pagan test:
+ 
+• Null Hypothesis (H0): Homoscedasticity is present (the residuals are distributed with equal variance)
+• Alternative Hypothesis (H1): Heteroscedasticity is present (the residuals are not distributed with equal
+ variance)
+ 
+Both tests reject their respective null hypotheses, confirming departure from 
+the assumptions of normality and constant variance.
+ 
+
+Based on the residual vs fitted plot, there is some evidence of slight non-linearity, 
+which may suggest a transformation of one or more of the predictors is needed. The 
+Q-Q plot shows deviation from normality, and the scale-location plot shows 
+increasing spread, indicating heteroscedasticity. This evidence along with the 
+KS test and BP test confirm non-constant variance which suggests that a transformation 
+of the response variable (pass.density) may be appropriate to improve the model 
+performance.
+
+\newpage
+
+For the rest of the question **use `log(pass.density)` as the response variable**.
+
+b.  **[3 marks]**  Fit a model with `log(pass.density)` as the response variable including all the four predictors in part (a) without any transformations.  Apply stepwise regression based on the BIC criterion. Are there any predictors you would exclude from the model?  Explain your answer briefly.
+
+```{r}
+fit5<-lm(log(pass.density) ~ line_grp + age.2013 + length + cabins, data = cru)
+step(fit5,direction="both",k=log(nrow(cru)))
+```
+
+Based on BIC the preferred model includes length, cabins, and age.2013. The predictor 
+line_grp was excluded by BIC, indicating it doesn't significantly improve mode performance 
+when adjusting for length, age.2013, and cabins. The model with line-grp has a higher 
+BIC than without it, so line_grp should be considered for exclusion.
+
+c. **[3 marks]**  Fit a GAM for `log(pass.density)` including all four predictors, with smooth terms for each of the numerical predictors.  Comment on the non-linearity and significance of smooth terms.
+
+```{r}
+library(mgcv)
+fit6<- gam(log(pass.density) ~ line_grp + s(age.2013) + s(length) + s(cabins), method="REML",
+            data = cru)
+summary(fit6)
+```
+
+The smooth terms for age.2013 and cabins are non-linear and significant, 
+since edf > 1 and p-values are small for both of them. The edf for length is 1, 
+which suggest that it is linear. Length p-value is small making it significant.
+
+d.  **[2 marks]**  Is there evidence that more basis functions are required for any of the smooth terms?  Explain your answer briefly.
+
+```{r}
+gam(log(pass.density) ~ s(age.2013, k = 10) + s(length, k = 10) + s(cabins, k = 10), 
+    data = cru)
+```
+  
+There is no evidence that more basis functions are required for any of the smooth terms.
+The edf for all smooth terms is below the upper limit of k-1 with k being 10. 
+This indicates that the current number of basis functions are sufficient.
+
+e.  **[3 marks]**  Use the `gam()` function to fit a model for `log(pass.density)` with linear terms for all four predictors.  Calculate BIC for this model and for the model with smooth terms in part (c). Print the results in a table and state which of the models is preferred.  Explain your answer briefly.
+
+```{r}
+fit7<- gam(log(pass.density) ~ line_grp + age.2013 + length + cabins, method="REML",
+            data = cru)
+
+bic1<-BIC(fit6)
+bic2<-BIC(fit7)
+
+modname<-c("Smooth Terms", "Linear Terms")
+bicval<-c(bic1, bic2)
+
+mod.compare<-data.frame(modname,bicval)
+names(mod.compare)<-c("Model","BIC")
+
+pander(mod.compare,digits=2, align='c')
+```
+
+The model with smooth terms is preferred as it has a lower BIC. This indicates 
+that smooth terms provide a better model fit.
+
+f.  **[1 mark]** Explain briefly why it is valid to make the comparison in part (e) using BIC (or AIC).
+
+It is valid to compare both models using BIC (or AIC) as they have the same response 
+variable and are estimated using the same dataset. 
+
+Q3. (12 marks) In this next question we’ll focus on constructing a prediction model for the Fiat data using
+subset selection and shrinkage methods.
+
+a. [4 marks ] Use the olsrr package to perform best subset and stepwise model selection for the
+dataset in cardekho3.csv. In your full model, use log(price) as the response variable, apply a
+log-transformation to the predictor kms and don’t include any interactions. In each case, use AIC as
+the model performance metric to base your selection on and list the predictors in your final model.
+
+```{r}
+library(olsrr)
+
+cardekho3$log_price <- log(cardekho3$price)
+cardekho3$log_kms <- log(cardekho3$kms)
+
+fit.full <- lm(log_price ~ make + log_kms + fuel + seller + tx + owner + mileage + 
+             esize + power, data = cardekho3)
+subset.res<-ols_step_best_subset(fit.full)
+
+sub.aic<-subset.res$metrics[,"aic"]
+best.sub<-data.frame(subset.res$metrics[which.min(sub.aic),"predictors"])
+colnames(best.sub)<-c("Selected variables")
+
+pander(best.sub, caption="Best subset selection - final model")
+```
+```{r}
+summary(fit.full)
+```
+
+```{r}
+fwd.res<-ols_step_forward_aic(fit.full)
+pander(ols_step_forward_aic(fit.full)$model,caption="Forward stepwise selection - final model")
+```
+
+```{r}
+bwd.res<-ols_step_backward_aic(fit.full)
+pander(ols_step_backward_aic(fit.full)$model, caption="Backward stepwise selection - final model")
+```
+
+All three methods select the same model.
+
+b. [3 marks] Apply ridge regression to the model in part (a) and use cross-validation to identify the “best”
+value, $\lambda MSEmin$, for the penalty parameter $\lambda$. In a table, print the coefficients for a model fitted using
+$\lambda MSEmin$ and a model fitted using $\lambda = 0$. Based on your table are there any predictors that you would
+consider for exclusion? Explain your answer briefly.
+
+```{r}
+x<-model.matrix(log_price ~ make + log_kms + fuel + seller + tx + owner + mileage + 
+             esize + power, data = cardekho3)
+x<-x[, -1]
+y<-cardekho3$log_price
+
+library(glmnet)
+ridge.mod <- glmnet(x, y, alpha = 0)
+set.seed(1)
+cv_ridge <- cv.glmnet(x = x,y = y, alpha = 0)
+
+ridge.mod.best <-glmnet(x,y, alpha = 0,lambda = cv_ridge$lambda.min)
+
+ridge.mod.zero<-glmnet(x,y, alpha = 0,lambda = 0)
+
+pander(data.frame("Best" = coef(ridge.mod.best)[, 1],
+"Lambda=0." = coef(ridge.mod.zero)[, 1]),
+col.names = c("Best", "Lambda=0"))
+
+cv_ridge$lambda.min
+```
+
+
+We find: $\lambda MSEmin$ = 0.06026.
+
+There is no clear indication of which predictors to exclude, since none of the 
+coefficients have been shrunken to exactly 0.
+
+c. [3 marks] Apply lasso regression to the model in part (a) and use cross-validation to identify the
+“best” value, $\lambda MSEmin$, for the penalty parameter $\lambda$. In a table, print the coefficients for a model fitted
+using $\lambda MSEmin$ and a model fitted using $\lambda = 0$. Based on your table identify predictors that you would
+consider for exclusion. Explain your answer briefly.
+
+```{r}
+lasso.mod <- glmnet(x, y, alpha = 1)
+set.seed(1)
+cv_lasso <- cv.glmnet(x = x,y = y, alpha = 1)
+lasso.mod.best <-glmnet(x,y, alpha = 1,lambda = cv_lasso$lambda.min)
+lasso.mod.zero<-glmnet(x,y, alpha = 1,lambda = 0)
+
+pander(data.frame("Best" = coef(lasso.mod.best)[, 1],
+"Lambda=0" = coef(lasso.mod.zero)[, 1]), col.names = c("Best", "Lambda=0"))
+
+cv_lasso$lambda.min
+```
+
+We find: $\lambda MSEmin$ = 0.00074297.
+
+We should not exclude make since only one of the dummy variables (makeOther) has had its coefficient
+shrunk to zero. Since it is categorical all have e to be shrunk to zero for the variable
+to be excluded.
+
+Therefore, There is no clear indication of which predictors to exclude, since none of the 
+coefficients (except makeOther) have been shrunken to exactly 0.
+
+d. [2 marks] Based on your results in parts (b) and (c), which of the two approaches, ridge regression or
+lasso regression, would you prefer to use for model selection. Explain your answer briefly.
+
+I would prefer ridge. Lasso didn't exclude any predictors so it's variable selection 
+didn't come into play. As a result, Ridge is more appropriate for this context as 
+it performs better with all predictors and can better handle multicollinearity.
+
+**Assignment total: 40 marks**
+
+---------------
+
+
+
+

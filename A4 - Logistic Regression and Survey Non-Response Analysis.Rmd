@@ -1,0 +1,477 @@
+---
+title: "DATA303-DATA473 Assignment 4"
+date: 'Due: 11:59 PM Friday 30 May 2025'
+output:
+  pdf_document:
+    df_print: paged
+  html_document:
+    df_print: paged
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Intructions
+
+*  Prepare your assignment using Rmarkdown
+*  Submit your solutions in two files: an Rmarkdown file named `assignment4.Rmd` and the PDF file named `assignment4.pdf` that results from knitting the Rmd file.
+*  The YAML header of your Rmarkdown file must contain your name and ID number in the author field, and should have the output format set to `pdf_document`. For example:
+
+```{r eval = FALSE}
+---
+title: "DATA 303 Assignment 4"
+author: "Michael Power, 300571845"
+date: "30 May 2025"
+output: pdf_document
+---
+```
+
+*  While you are developing your code you may find it easiest to have the output set to `html_document` but change it to `pdf_document` when you submit.
+*  In your submission, embed any executable R code in code chunks, and make sure both the R code and the output is displayed correctly when you knit the document.
+*  If there are any R code errors, then the Rmarkdown file will not knit, and no output will be created at all. If you cannot get your code to work but want to show your attempted code, then put `error = TRUE` in the header of the R code chunk that is failing.
+
+````
+```{r, error = TRUE}`r ''`
+your imperfect R code
+```
+````
+
+*  Where appropriate, make sure you include your comments in the output within the Rmarkdown document.
+*  **You will receive an email confirming your submission.  Check the email to be sure it shows that both the Rmd file and the PDF file have been submitted.**
+
+\newpage
+
+When data are collected through surveys involving human subjects, those who design the survey need to think carefully about factors that might influence whether respondents refuse to provide specific information or are unable to do so, a problem known as "non-response".  Respondents are less likely to provide responses to questions on sensitive subjects.  One such sensitive subject is income with @juster2006 estimating that roughly one-third of questions related to income result in non-response, although this is highly variable from survey to survey. In the United States, @lillard reported non-response for total income of 2.5% in the 1940 Current Population Survey (CPS) and then a steady increase to 26.6% for the 1982 CPS.  This high non-response rate has seemingly stabilized or decreased around the turn of the century with @moore2000 reporting a non-response rate for income questions of roughly 25% for the 1996 CPS and @dixon showing non-response for income questions to have dropped to 14.2% by the 2002-2003 CPS.
+
+In the context of sub-Saharan African countries, @argent reported non-response according to a variety of income categories in the National Income Dynamics Study in South Africa with non-response rates ranging from 2.3% to 52.4%.  In Mozambique, @fonsecaphd reported a non-response rate of 39.5% for income questions for household surveys administered to 1,710 households across 68 communities as part of the WASHCost programme.  Although estimates were not provided, Fonseca reported non-response rates to be even higher for income questions for similar surveys administered to households in Ghana as part of WASHCost. 
+
+Although the reasons for non-response may be varied, non-response to income-related questions is generally believed to be related to income of the respondent and so not missing at random.  @lillard found non-response to income-related questions to increase with income of the respondent. @biewen, on the other hand, found non-response to income-related questions to be highest for those in the tails of the income distribution.  In his examination of the German Socio-Economic Panel (GSOEP) study, @schraepler2004 looked at refusals and responses of "don't know" to income-related questions and found that refusals were significantly higher with those reporting vocational positions classified as "high" (e.g., executives, civil servants) while responses of "don't know" were significantly higher with those reporting vocational positions classified as "low" (e.g., unskilled workers).  As there is likely to be a fairly strong relationship between vocation classification and income, this result would appear to be in line with the findings of @biewen.  And @argent noted that there "is a general consensus that refusals to income questions are unlikely to be random with respect to income, with those of very high and very low incomes being less likely to respond," also in agreement with @biewen.  
+
+In this assignment, we consider income data collected as part of a study carried out in three towns in northern Mozambique.  This study sought to understand how much people would be willing to pay for water piped to their premises and factors that may influence how much they would be willing to pay.  At the end of the survey, participants were asked a number of income-related questions, and our focus will be on factors that are associated with whether respondents provide a numeric value for their total income.  A subset of variables collected as part of this study is contained in the dataset `WTP.csv`, and a list of the variables is presented in the table on the next page.  Like many social surveys, there are a variety of special codes used in this dataset to reflect different types of missing data, and these are as follows:
+
+Code | Description
+---- | ------------------
+-1 | Respondent refused to answer the question.
+9998 | The question is not applicable to the respondent.  This is most commonly due to a response to a previous question.
+9999 | The respondent specifies that they do not know.
+`NA` | A response was not recorded.
+
+\newpage
+
+Variable | Description
+---- | ------------------
+`HH` | Household identifier for a given enumeration area (1-15)
+`DAY` | Day of interview
+`TOWN` | Town (0 = "Nampula", 1 = "Liupo", 2 = "Ribaue")
+`YEARS` | Years household has lived in $<$TOWN$>$
+`SEX` | Sex of the respondent (0 = "Male", 1 = "Female")		
+`AGE` | Age of the respondent (in years)
+`STATUS` | Marital status of the respondent (0 = "Single", 1 = "Married", 2 = "Marital union", 3 = "Divorced", 4 = "Separated", 5 = "Widowed")
+`EDUC` | Education level of the respondent (0 = "None", 1 = "Primary of the 1$^{st}$ degree", 2 = "Primary of the 2$^{nd}$ degree", 3 = "Secondary of the 1$^{st}$ degree", 4 = "Secondary of the 2$^{nd}$ degree", 5 = "Higher level")
+`DISABLED` | Disability status of the respondent (0 = "None", 1 = "Physical", 2 = "Sight/visual", 3 = "Other sensory", 4 = "Mental")
+`HEAD` | Is the respondent the head of the household? (0 = "No", 1 = "Yes")
+`SEX_HH` | Sex of the head of the household (0 = "Male", 1 = "Female")
+`AGE_HH` | Age of the head of the household
+`STATUS_HH` | Marital status of the head of the household
+`EDUC_HH` | Education level of the head of the household
+`DISABLED_HH` | Disability status of the head of the household
+`AGE_HH_SPOUSE` | Age of the spouse of the head of the household
+`EDUC_HH_SPOUSE` | Education level of the spouse of the head of the household
+`DISABLED_HH_SPOUSE` | Disability status of the spouse of the head of the household
+`HH_SIZE` | Number of persons regularly living in the household
+`N_ADULTS` | Number of adults regularly living in the household
+`PRIMARY_WS` | Primary water source used by household (1 = "Tap in the house", 2 = "Tap in the yard", 3 = "Public tap", 4 = "Tap of a neighbour", 5 = "Public borehole", 6 = "Well", 7 = "Protected spring", 8 = "Unprotected spring", 9 = "River, lake, or stream").  These are considered to be hierarchical with 1 considered to be the best type of water source and 9 the worst
+`SUFFICIENT_WATER` | Does the household have sufficient access to water for its daily needs? (0 = "No", 1 = "Yes")
+`TOTAL_TIME` | Total time required to travel to water source, queue for water and return home when collecting water.
+`PAY_WATER` | Does the household pay for water? (0 = "No", 1 = "Yes")
+`TOTAL_COST` | Average amount (in Mozambican meticals) the household spends each month on water-related costs (including the cost of water, water treatment, transportation of water to the home, etc.)
+`ELECTRIC` | Is the household connected to the electrical grid? (0 = "No", 1 = "Yes")
+`TOTAL_INCOME` | Average total monthly income of the household (in Mozambican meticals)
+`TIME_LENGTH` | How long did the survey take to complete (in minutes)?
+
+The data are available in the file `WTP.csv`, which can be read into `R` using the code below but with the path changed to point to the location of the file on your computer.  
+
+```{r comment = "", eval = FALSE}
+# Read in the Mozambican willingness to pay dataset.
+wtp <- read.csv("WTP.csv")
+```
+
+\newpage
+
+## Assignment Questions
+
+1. **Variable recodes and missing data analysis: (8 marks)** 
+    a. **(2 marks)** The variable `TOTAL_INCOME` records the numeric value for total income for respondents who could or were willing to provide this information  Use this variable to add a new variable `INCOME_NONRESPONSE` to the data frame `wtp`.  The new variable  `INCOME_NONRESPONSE` should be a binary variable indicating whether the person did not provide a numeric total income data (0 = "Provided numeric income data", 1 = "Did not provide numeric income data").  Show your code to produce this new variable as well as a table of the frequency of outcomes of 0 and 1.
+    
+```{r}
+wtp <- read.csv("WTP.csv")
+
+wtp$INCOME_NONRESPONSE <- ifelse(test = wtp$TOTAL_INCOME %in% c(-1, 9998, 9999, NA),
+                                 yes = 1, no = 0)
+
+library(pander)
+
+pander(table(wtp$INCOME_NONRESPONSE))
+```
+    
+    b. **(2 marks)** We will restrict our focus to a subset of demographic variables and variables that are generally associated with income (and so can be considered as proxies for income).  In particular, we will consider a reduced dataset consisting only of the following nine variables: 
+    
+        `TOWN` | `SEX` | `AGE` | `EDUC` | `HEAD`
+        --- | --- | --- | --- | ---
+        `PAY_WATER` | `ELECTRIC` | `TIME_LENGTH` | `INCOME_NONRESPONSE` |
+              
+        Create a new data frame `wtp.reduced` that consists of only these variables.  Show your code to produce this new data frame.
+        
+```{r}
+library(dplyr)
+wtp.reduced <- wtp %>% select(TOWN, SEX, AGE, EDUC, HEAD, PAY_WATER, 
+                              ELECTRIC, TIME_LENGTH, INCOME_NONRESPONSE)
+
+head(wtp.reduced)
+```
+        
+    c. **(2 marks)** Now create a new data frame called `wtp.complete`, which only keeps respondents/observations from `wtp.reduced` that have no missing data.  Show your code to produce this new data frame.  **(Note: Pay close attention to special codes for missing values.)**  In total, what proportion (to 3dp) of respondents/observations have been removed from the original dataset to produce this final data frame?   
+    
+```{r}
+wtp.reduced[wtp.reduced == - 1 | wtp.reduced == 9998 | wtp.reduced == 9999] <- NA
+wtp.complete <- wtp.reduced[complete.cases(wtp.reduced),]
+
+(nrow(wtp.reduced) - nrow(wtp.complete)) / nrow(wtp.reduced)
+```
+0.084 of all observations were removed from the original dataset to produce this 
+final data frame.
+    
+    d. **(2 marks)** Which variables contained in `wtp.complete` are factors?  List these variables, and show code to overwrite these variables in the data frame `wtp.complete` so that they are recognised by `R` as factors.  **(Note: DO NOT convert the variable `INCOME_NONRESPONSE` to a factor and overwrite the original variable.)**
+    
+
+variables which are factors include: TOWN, SEX, EDUC, HEAD, PAY_WATER, ELECTRIC, 
+TOTAL_NONRESPONSE.
+
+```{r}
+wtp.complete$TOWN <- as.factor(wtp.complete$TOWN)
+wtp.complete$SEX <- as.factor(wtp.complete$SEX)
+wtp.complete$EDUC <- as.factor(wtp.complete$EDUC)
+wtp.complete$HEAD <- as.factor(wtp.complete$HEAD)
+wtp.complete$PAY_WATER <- as.factor(wtp.complete$PAY_WATER)
+wtp.complete$ELECTRIC <- as.factor(wtp.complete$ELECTRIC)
+```
+
+
+2. **Inferential analysis: (18 marks)**
+
+    Now we will focus on how non-response to a question asking for a numeric value for the total average monthly income of the household is related to demographic factors of the respondent and proxies for income.
+    a. **(3 marks)** Fit a logistic regression model of income non-response (`INCOME_NONRESPONSE`) on sex of the respondent (`SEX`), their age (`AGE`), highest level of education completed (`EDUC`), whether the household pays for water (`PAY_WATER`), and whether the household is connected to the electrical grid (`ELECTRIC`).  For this logistic regression model, calculate the variance inflation factors for predictors (to 3dp) to determine whether or not there is evidence of significant multicollinearity among the predictors in the model.  If so, comment on which predictor(s) should be removed, and use this model for subsequent parts of this question.
+    
+```{r}
+wtp.model <- glm(INCOME_NONRESPONSE ~ SEX + AGE + EDUC + PAY_WATER + ELECTRIC,
+                 family = "binomial", data = wtp.complete)
+
+library(car)
+
+pander(vif(wtp.model))
+```
+    
+    b. **(3 marks)** Provide summary output for the logistic regression model specified in part (a).  Explain what you can conclude based on Wald tests of coefficients.  Provide evidence to support your conclusion.
+    
+```{r}
+pander(summary(wtp.model))
+```
+
+
+
+
+
+$$H_0:\beta_j=0$$
+
+$$H_1:\beta_j\neq 0$$
+
+We have evidence that "PAY_WATER1" and "ELECTRIC1" are statistically significant 
+based off their small p-values of 4.386e-06 and 0.0001722, respectively. Wald test 
+for other coefficients (excluding $\beta_0$) are non-significant. 
+
+From this we can gather that there is a significant relationship between weather 
+the household pays for water and whether the respondent does not report a numeric total income, 
+adjusting for sex, age, highest education, and if their household is connected to the 
+electrical grid. 
+
+There is a significant relationship between whether the household in connected 
+to the electrical grid and whether the respondent does not report a numeric total income, adjusting 
+for sex, age, highest education, and if the household pays for water.
+    
+    c. **(3 marks)** For any significant Wald tests in part (b), provide a precise interpetation of what the estimated coefficient suggests about the "effect" of the predictor on the response, and calculate a corresponding 95% confidence interval (to 3dp) for the estimated "effect".
+    
+```{r}
+exp(wtp.model$coefficients[9 : 10])
+
+pander(exp(confint.default(wtp.model, parm = c("PAY_WATER1", "ELECTRIC1"))))
+```
+
+
+
+
+The odds of a respondent not reporting a numeric total income for households that do
+pay for water is estimated to be 0.475 (95% CI (0.346, 0.653)) times the odds of a respondent 
+not reporting a numeric total income that does not pay for water, adjusting for sex, age, 
+highest education, and if their household is connected to the electrical grid.
+
+The odds of a respondent not reporting a numerical total income for households that are 
+connected to the electrical grid is estimated to be 1.792 (95% CI (1.322, 2.43 )) times 
+the odds of a respondent not reporting a numerical total income for respondents from 
+households that are not connected to the electrical grid, for sex, age, highest education, 
+and if the household pays for water.
+    
+    d. **(3 marks)** Fit the model considered in part (a) but additionally include interactions between
+    
+        * sex of the respondent and whether the household pays for water and
+        * sex of the respondent and whether the household is connected to the electrical grid.  
+        
+        Provide summary output for this model.  For this model, explain what it means for sex of the respondent to interact with i) whether the household pays for water and ii) whether the household is connected to the electrical grid.
+
+```{r}
+wtp.model.interactions <- glm(INCOME_NONRESPONSE ~ SEX * PAY_WATER + AGE + EDUC + PAY_WATER + SEX * ELECTRIC,
+                 family = "binomial", data = wtp.complete)
+
+pander(summary(wtp.model.interactions))
+```
+
+
+
+
+The difference between male and females respondents in terms of odds of not 
+reporting a numeric total income changes depending on whether respondents are 
+from households that pay for water or if they are from households that 
+do not pay for water.
+
+The difference between male and female respondents in terms of odds of reporting 
+a numeric total income changes depending on whether respondents are from households 
+that are connected to the electrical grid or if they are from a household that is not 
+connected to the electrical grid.
+        
+     e. **(3 marks)** Perform an appropriate test to determine if the logistic regression model fit in part (d) provides a significantly better fit than the model that was fit in part (a).  Be sure to write out the full form of the logistic regression models fit in parts (a) and (d), clearly explaining what variables represent, and state
+     
+        i) the hypotheses of the test,
+        ii) the value of the test statistic,
+        iii) the distribution of the test statistic,
+        iv) the $p$-value of the test, and
+        v) your conclusion.
+
+Let:
+
+  * $X_1$ denote "SEX"
+  
+  * $X_2$ denote "AGE"
+  
+  * $X_3$ denote "EDUC"
+  
+  * $X_4$ denote "PAY_WATER"
+  
+  * $X_5$ denote "ELECTRIC"
+  
+Equation for model without interaction terms:
+
+$$log(\frac{p}{1-p})=\beta_0+\beta_1X_1+\beta_2X_2+\beta_3X_{31}+\beta_4X_{32}+\beta_5X_{33}+\beta_6X_{34}+\beta_7X_{35}+\beta_8X_4+\beta_9X_5$$
+
+Equation for model with interaction between `SEX` and `PAY_WATER`, and `SEX` and `ELECTRIC`:
+
+$$log(\frac{p}{1-p})=\beta_0+\beta_1X_1+\beta_2X_2+\beta_3X_{31}+\beta_4X_{32}+\beta_5X_{33}+\beta_6X_{34}+\beta_7X_{35}+\beta_8X_4+\beta_9X_5+\beta_{10}X_1X_4+\beta_{11}X_1X_5$$
+
+        
+```{r}
+library(lmtest)
+pander(lrtest(wtp.model, wtp.model.interactions))
+``` 
+
+
+
+
+
+Hypothesis: 
+
+$$H_0:\beta_{10}=\beta_{11}=0$$
+
+
+$$H_1:\beta_{10}\neq 0$$ or $$\beta_{11}\neq 0$$
+
+This gives us a test statistic of:
+
+$G^2 \approx 9.809$ 
+
+which follows an asymptotic $X^2_2$ distribution under $H_0$.
+
+The p-value is approximately 0.0074, which is statistically significant. Therefore, 
+we reject the null hypothesis and can conclude that the interaction effects lead 
+to a significant improvement of the models fit.
+        
+    f. **(3 marks)** Finally, for the best model of the two you fit (in parts (a) and (d)), perform a Hosmer-Lemeshow test for $g$ = 5, 10, and 15 groups, and comment on what these suggest about the goodness-of-fit of this model to the income non-response data.
+    
+```{r}
+library(ResourceSelection)
+
+pander(hoslem.test(wtp.complete$INCOME_NONRESPONSE, 
+                   wtp.model.interactions$fitted.values, g = 5))
+
+pander(hoslem.test(wtp.complete$INCOME_NONRESPONSE, 
+                   wtp.model.interactions$fitted.values, g = 10))
+
+pander(hoslem.test(wtp.complete$INCOME_NONRESPONSE, 
+                   wtp.model.interactions$fitted.values, g = 15))
+```
+
+
+
+For each one of the tests, the p-value is larger than 0.05 (the lowest being 0.4498).
+This suggests that the model provides a reasonable fit to the income non-response data.
+
+3. **Statistical learning: (15 marks)**
+
+    Now we perform an exploratory analysis to try to identify the best set of predictors in predicting whether a respondent will not report a numeric value for income.  Consider as predictors all variables in `wtp.complete` (other than the outcome of interest, `INCOME_NONRESPONSE`).
+    a. **(4 marks)** Find the optimal models identified by forward and backward selection algorithms.  Report the predictors included in these optimal models.  If these models are different, highlight how they differ, and explain why forward and backward selection algorithms may not arrive at the same optimal model.
+    
+```{r}
+library(MASS)
+
+forward.selection.wtp <- stepAIC(glm(INCOME_NONRESPONSE ~ 1, family = "binomial", 
+                                     data = wtp.complete), scope = list(upper = as.formula(paste("~", 
+paste(names(wtp.complete)[names(wtp.complete) != "INCOME_NONRESPONSE"], collapse = " + "))), 
+lower = ~1), direction = "forward", trace = FALSE)
+
+pander(forward.selection.wtp$anova)
+```
+```{r}
+backward.selection.wtp <- stepAIC(glm(as.formula(paste("INCOME_NONRESPONSE ~", 
+paste(names(wtp.complete)[names(wtp.complete) != "INCOME_NONRESPONSE"], collapse = " + "))), 
+family = "binomial", data = wtp.complete), scope = list(upper = as.formula(paste("~", 
+paste(names(wtp.complete)[names(wtp.complete) != "INCOME_NONRESPONSE"], collapse = " + "))), 
+lower = ~1), direction = "backward", trace = FALSE)
+
+pander(backward.selection.wtp$anova)
+```
+It is possible for forward and backward selection to arrive at different final models, as 
+stepwise selection is "greedy". It will take the optimal choice at each step, rather 
+than exploring all possible subsets for predictors. In this case, both forward and 
+backward selection selected the same predictors of "HEAD", "PAY_WATER', "ELECTRIC.
+    
+    b. **(5 marks)** Find the optimal models identified by best subset selection using AIC and BIC as selection criteria.  Report the predictors included in these optimal models.  If these models are different, highlight how they differ, and explain why the criteria of AIC and BIC may lead to different "best" models.  If these models differ from those identified as "best" by forward and backward selection, explain why that may be the case.
+    
+```{r}
+predictors.for.bestglm <- data.frame(wtp.complete)
+names(predictors.for.bestglm)[ncol(predictors.for.bestglm)] <- "y"
+
+library(bestglm)
+
+best.logistic.AIC <- bestglm(Xy = predictors.for.bestglm, family = binomial, IC = "AIC",
+                             method = "exhaustive")
+
+panderOptions("table.continues", "")
+pander(best.logistic.AIC$BestModels, caption = "Variables selected in the top five models
+according to minimising AIC.")
+
+best.logistic.BIC <- bestglm(Xy = predictors.for.bestglm, family = binomial, IC = "BIC",
+                             method = "exhaustive")
+
+pander(best.logistic.BIC$BestModels, caption = "Variables selected in the top 
+five models according to minimising BIC")
+```
+The AIC-based model is: `INCOME_NONRESPONSE ~ HEAD + PAY_WATER + ELECTRIC` with an 
+AIC of 1328, matching both stepwise methods—while the BIC-based model is identical 
+except for the omission of HEAD, given by: `INCOME_NONRESPONSE ~ PAY_WATER + ELECTRIC` 
+with a BIC of 1339. Because BIC imposes a heavier penalty on model complexity 
+(especially with large samples), its chosen set is a subset of the AIC model. 
+
+Best subset selection examines all combinations, so its results may not always 
+align perfectly with those from stepwise.
+    
+    c. **(6 marks)** Consider all possible combinations of the eight predictor variables for a cross-validation routine to select a model based on maximising accuracy or maximising area under the receiver operating characteristic curve (AUC).  For this set of predictors, use 20 repetitions of 10-fold cross-validation to identify the optimal model(s) identified according to the criteria of
+
+        i. maximising accuracy and
+        ii. maximising AUC.
+        
+        If the optimal model(s) identified according to these criteria are different, highlight how they differ, and explain why the criteria of minimising total error rate and maximising AUC may lead to different "best" models. If these models differ from those identified as "best" in parts (a) and (b), explain why this may be the case.
+        
+```{r}
+variable.indices <- 1 : (ncol(wtp.complete) - 1)
+
+all.comb <- expand.grid(as.data.frame(matrix(rep(0 : 1, length(variable.indices)), nrow =
+2)))[-1, ]
+
+library(caret)
+library(doParallel)
+library(foreach)
+
+folds <- 10
+reps <- 20
+
+nclust <- makeCluster(detectCores() * 0.9)
+registerDoParallel(nclust)
+
+fitControl <- trainControl(method = "repeatedcv", number = folds, repeats = reps, 
+                           seeds = 1 : (folds * reps + 1), classProbs = TRUE, savePredictions = TRUE)
+
+accuracy <- foreach(i = 1 : nrow(all.comb), .combine = "rbind", .packages = "caret") %dopar% {
+c(i, unlist(train(as.formula(paste("make.names(INCOME_NONRESPONSE) ~",
+paste(names(wtp.complete)[1:8][all.comb[i,] == 1], collapse = " + "))),
+data = wtp.complete, trControl = fitControl, method = "glm",
+family = "binomial")$results[c(2, 4)]))}
+rownames(accuracy) <- NULL
+
+fitControl <- trainControl(method = "repeatedcv", number = folds, repeats = reps, 
+                           seeds = 1 : (folds * reps + 1), summaryFunction = twoClassSummary, 
+                           classProbs = TRUE, savePredictions = TRUE)
+
+AUC <- foreach(i = 1 : nrow(all.comb), .combine = "rbind", .packages = "caret") %dopar% {
+c(i, unlist(train(as.formula(paste("make.names(INCOME_NONRESPONSE) ~",
+paste(names(wtp.complete)[1:8][all.comb[i,] == 1], collapse = " + "))),
+data = wtp.complete, trControl = fitControl, method = "glm",
+family = "binomial", metric = "ROC")$results[c(2, 5)]))}
+rownames(AUC) <- NULL
+stopCluster(nclust)
+
+best.models.accuracy <- (1 : nrow(all.comb))[accuracy[, 2] + accuracy[, 3] /
+sqrt(reps) >= max(accuracy[, 2])]
+
+simplest.equiv.models.accuracy <-
+best.models.accuracy[apply(all.comb[best.models.accuracy, ], 1, sum) ==
+min(apply(all.comb[best.models.accuracy, ], 1, sum))]
+
+for(i in 1 : length(simplest.equiv.models.accuracy))
+{
+cat(paste("Model ", i, ":\n"))
+print(names(wtp.complete)[c(1:8)[all.comb[simplest.equiv.models.accuracy[i], ] == 1]])
+print(accuracy[simplest.equiv.models.accuracy[i], 2])
+cat("\n")
+}
+
+best.models.AUC <- (1 : nrow(all.comb))[AUC[, 2] + AUC[, 3] /
+sqrt(reps) >= max(AUC[, 2])]
+
+simplest.equiv.models.AUC <-
+best.models.AUC[apply(all.comb[best.models.AUC, ], 1, sum)
+== min(apply(all.comb[best.models.AUC, ], 1, sum))]
+
+for(i in 1 : length(simplest.equiv.models.AUC))
+{
+cat(paste("Model ", i, ":\n"))
+print(names(wtp.complete)[c(1:8)[all.comb[simplest.equiv.models.AUC[i], ] == 1]])
+print(AUC[best.models.AUC[i], 2]) 
+cat("\n")
+}
+
+```
+The optimal model for maximizing accuracy is "AGE", "PAY_WATER", "ELECTRIC", "TIME_LENGTH",
+with and accuracy of 0.722.
+
+The optimal model for maximizing AUC is "PAY_WATER" and "ELECTRIC", with an ROC of 
+0.603. 
+
+It is not surprising that the optimal models selected according to the criteria of 
+maximizing accuracy and maximizing AUC are different. Maximizing accuracy 
+ignores the different types of errors that occur and lumps them all together, whereas
+maximizing AUC accounts for both type 1 and type 2 errors. 
+
+The model for maximizing AUC has less predictors and is the same model found previously 
+in question 3(b) With the BIC output.
+
+**Assignment total: 41 marks**
+
+## References

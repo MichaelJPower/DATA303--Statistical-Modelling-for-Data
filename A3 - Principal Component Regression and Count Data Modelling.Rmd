@@ -1,0 +1,404 @@
+---
+title: "DATA303-DATA473 Assignment 3"
+date:   "Due 11:59pm Friday 9 May 2025"
+output:
+  pdf_document:
+    df_print: paged
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+
+## Assignment Questions
+
+1. **(10 marks)**
+
+    Data were collected on prices and other attributes of over 53,000 diamonds.  The data are available in the file `diamonds.csv` and include the following variables:
+
+    *  `price`: Price in US dollars. 
+    *  `carat`: Weight of diamond (1 carat = 0.2grams).
+    *  `x`: Length in mm.
+    *  `y`: Width in mm.
+    *  `z`: Depth in mm.
+    *  `depth`: Total depth percentage = $\frac{2z}{x + y}$.
+    *  `table`: Width of top of diamond relative to widest point.
+
+    We wish to investigate which attributes (`carat`, `x`, `y`, `z`, `depth`, `table`) of a diamond are related to its price (response variable).  
+ 
+
+    a. **(2 marks)** A scatterplot matrix of the variables in the dataset is shown below.  Based on the figure below, explain briefly why principal components regression may be useful for the intended investigation.
+
+    ```{r echo=FALSE, out.width='90%'}
+    dmds<-read.csv("diamonds.csv", header=TRUE)
+    library(knitr)
+    include_graphics("dmds_pairwise.png")
+    ```
+    The variables price, carat, x, y, and z are all strongly correlated, indicating 
+    multicollinearity. PC regression is useful here because it transforms correlated 
+    values into a smaller set of uncorrelated components, which can help address 
+    the problem of multicollinearity.
+
+    b. **(3 marks)** Using `log(price)` as the response variable, obtain the principal components (PCs) for the 6 predictors in the dataset and provide summary output. Based on the output:
+    
+```{r}
+dmds <- dplyr::select(dmds,where(is.numeric)) 
+
+library(pls)
+set.seed(1)
+
+pcr.mod <- pcr(log(price) ~ ., data = dmds, scale = TRUE, validation = "CV") 
+summary(pcr.mod)
+```
+    
+        i.  How many principal components (PCs) are required to explain at least 90% of the variance in the predictors?
+        
+3PCs        
+        
+        ii.  What would be the $R^2$ value for a linear model for `log(price)` that includes all predictors.  Explain your answer briefly. 
+        
+93.66% – This is the percentage of variation in log(price) explained by the 6 PCs. 
+The 6 PCs explain 100% of the variation in the predictors and therefore the same 
+amount of variation in log(price).        
+        
+    c. **(1 mark)** The principal component loadings of the six possible PCs are shown below.  What attribute of a diamond could the first PC represent?
+    
+```{r, echo=FALSE, message = FALSE}
+        library(pls)
+        dmds.mod<-pcr(log(price) ~ ., data=dmds, scale =TRUE, validation="CV")
+        loadings(dmds.mod)
+```
+The first PC most likely represents the overall size of the diamond, since it 
+loads heavily on carat, x, y, and z.
+
+    d. **(2 marks)** Obtain a plot of the cross-validation MSE for each number of principal components and state the number of PCs that gives the smallest cross-validation MSE. 
+
+```{r}
+validationplot(pcr.mod, val.type = "MSEP")
+```    
+```{r}
+min.pcr = which.min(MSEP(pcr.mod)$val[1,1, ] ) - 1 
+min.pcr
+``` 
+The smallest cross-validation MSE occurs for 5 PCs.
+
+    e. **(2 marks)** Based on the summary output from (b), how many PCs would you choose to use in a regression model in place of the 6 predictors? Explain your answer briefly.
+
+I would choose the first 5 PCs as we’re developing a prediction model and 5PCs 
+gives the smallest prediction error.
+
+2. **(12 marks)**
+
+    In a 1978 study on absenteesim from school, data on 146 children from Walgett, New South Wales, Australia were collected.  The number of days absent from school in a particular school year was recorded for each child, together with some demographic information.  The data are available in the dataset `quine.csv` and include the following variables:  
+
+    *  `Eth:` Ethnic background: Aboriginal or Not ("A" or "N"). 
+    *  `Sex:` Factor with levels ("F" or "M").
+    *  `Age:` Primary ("F0"), or forms "F1," "F2" or "F3". 
+    *  `Lrn:` "AL" = Average learner, "LD" = Learning disabilities
+    *  `Days:` Days absent from school in the year. 
+
+    a. **(2 marks)** Explain briefly why it is unnecessary to use an offset variable in a model for the number of days absent. 
+    
+The days absent were counted over a year for all students, meaning there is no need
+for an offset term as there is equal exposure among students.
+    
+    b. **(3 marks)** Fit a Poisson and a negative binomial regression model with `Days` as the response variable and the rest of the variables as predictors.  Obtain plots of residuals against predicted values.  Comment on what the plots show. 
+    
+```{r}
+qn <- read.csv("quine.csv", header=TRUE)
+
+qn.pois <- glm(Days ~ Eth + Sex + Age + Lrn, data = qn, family = "poisson") 
+library(MASS)
+qn.nb <- glm.nb(Days ~ Eth + Sex + Age + Lrn, data = qn)
+
+par(mfrow = c(1,2))
+
+plot(predict(qn.pois, type = "response"), residuals(qn.pois), main = "Poisson Regression",
+ylab = "Residuals", xlab = "Predicted", ylim = c(-5, 15))
+abline(h = 0, lty = 1, col = "red")
+lines(lowess(predict(qn.pois, type = "response"), residuals(qn.pois)), lwd = 2, lty = 2)
+
+plot(predict(qn.nb, type = "response"), residuals(qn.nb), main = "Negative Binomial Regression",
+ylab = "Residuals", xlab = "Predicted", ylim = c(-5, 15))
+abline(h = 0, lty = 1, col = "red")
+lines(lowess(predict(qn.nb, type = "response"), residuals(qn.nb)), lwd = 2, lty = 2)
+``` 
+There is no pattern in the NB plot meaning that the model provides a good fit.
+
+The Poisson plot shows that the model over-predicts some values and under-predicts 
+some values.
+
+    c. **(2 marks)** Calculate AIC and BIC statistics for both models in part (b) and print these in a table. State the preferred model based on these results. 
+    
+```{r}
+ICs <- data.frame(c("Poisson", "NB"), 
+                  c(AIC(qn.pois), AIC(qn.nb)),
+                  c(BIC(qn.pois), BIC(qn.nb))) 
+
+colnames(ICs) <- c("Model", "AIC", "BIC")
+
+library(pander)
+pander(ICs)
+``` 
+Both AIC and BIC indicate preference for the NB model.
+
+    d. **(2 marks)** Give the value of $\hat\theta$ from the fitted negative binomial model.
+    
+```{r}
+summary(qn.nb)
+``` 
+$\hat\theta$ = 1.275 
+    
+    e. **(3 marks)** Use the formula for $Var(Y)$ for the negative binomial distribution and the value of $\hat\theta$ in part (d) to explain  why your conclusion in part (c) is not surprising.
+
+Because of over-dispersion.
+
+$Var(Y) = \lambda + \frac{\lambda^2}{\theta}$.
+
+The small value of $\hat\theta$ means $Var(Y) >> E(Y)$ meaning that there is over-dispersion.
+The negative binomial model explicitly adjusts for over-dispersion and is therefore preferred.
+
+```{r echo = FALSE}
+sound <- read.csv("airfoil_self_noise.csv", header = TRUE)
+```
+
+3. **(20 marks)**
+
+    Controlling sound emission is important for a variety of commerical and industrial applications, including air travel.  @brooks1989 researched sound pressure generated by airfoils (commonly used in aeroplanes, helicopters, and wind turbines), and we consider experimental data they generated using helicopter airfoils in an anechoic chamber [@airfoil].  A diagram of a typical airfoil is shown below.
+
+    ```{r echo = FALSE, message = FALSE, fig.height = 10}
+    library(cowplot)
+    library(magick)
+    ggdraw() + draw_image("https://upload.wikimedia.org/wikipedia/commons/c/c9/Wing_profile_nomenclature.svg")
+    ```
+
+    The dataset we consider consists of 1,503 observations for 6 variables.  Data are contained in the file `airfoil_self_noise.csv`, which includes the variables:
+
+    * `frequency`: Frequency (in Hz). 
+    * `attack_angle`: Wind tunnel angle (in degrees) of attack for the airfoil.
+    * `chord_length`: Chord length (in m) of the airfoil.
+    * `free_stream_velocity`: Free-stream velocity (in m/s) of the air before it interacts with the airfoil.
+    * `suction_side_displacement_thickness` : Displacement thickness (in m) of the suction side of the airfoil (upper side for most airfoils).
+    * `scaled_sound_pressure`: Scaled sound pressure (in dB)
+    
+    We will assume that the 1,503 observations are independent.
+    
+    a. **(1 mark)** It is of interest to estimate the ratio of the interquartile range to the median for the response variable (`scaled_sound_pressure`):  
+        \begin{eqnarray*}
+          \frac{\mbox{IQR}(X)}{\widetilde{X}}.
+        \end{eqnarray*}
+        Estimate the ratio of the interquartile range to the median from the original `scaled_sound_pressure` data.
+        
+$\frac{9.929}{125.856} \approx 0.07889175$
+        
+    b. **(3 marks)** Now use 10,000 bootstrap samples to simulate the sampling distribution for the ratio of the interquartile range to the median for `scaled_sound_pressure`.  Present a density plot of the sampling distribution and a vertical bar at the estimated ratio of the interquartile range to median from the original data.  Describe the shape of the sampling distribution.
+
+```{r}
+set.seed(0)
+
+nboot <- 10000
+
+bs.CV <- rep(NA, nboot)
+
+for(i in 1 : nboot) {
+  sound.bs <- sound[sample(x = nrow(sound), size = nrow(sound), replace = TRUE), ]
+  
+  bs.CV[i] <- IQR(sound.bs$scaled_sound_pressure) / median(sound.bs$scaled_sound_pressure) }
+
+ratio <- IQR(sound$scaled_sound_pressure) / median(sound$scaled_sound_pressure)
+
+plot(density(bs.CV), xlab = "IQR-to-median ratio", main = "")
+abline(v = ratio, lwd = 3)
+``` 
+The sampling distribution appears to be consistent with a normal distribution.
+
+    We now turn our focus to predicting `scaled_sound_pressure` using a linear regression of `scaled_sound_pressure` on the five other variables
+    
+    c. **(4 marks)** Carry out an exhaustive model search using best subset selection of the five predictors `frequency`, `attack_angle`, `chord_length`, `free_stream_velocity`, and `suction_side_displacement_thickness`.  Use the `regsubsets` function in the `leaps` package, explaining which predictors would be included in the best model selected using BIC.  How would the set of predictors selected change if instead using adjusted $R^{2}$ or the $C_{p}$ statistic?
+    
+```{r}
+library(leaps)
+best.subset.selection <- regsubsets(as.formula(paste("scaled_sound_pressure ~", 
+paste(names(sound)[1 : 5], collapse = " + "))), data = sound, nvmax = 5)
+
+reg.summary <- summary(best.subset.selection)
+
+pander(cbind("Adj. $Rˆ2$" = reg.summary$adjr2, "$C_p$" = reg.summary$cp, "BIC" = reg.summary$bic))
+
+par(mfrow = c(2, 2))
+plot(1 : 5, reg.summary$adjr2, xlab = "Number of predictors", ylab = expression(paste("Adj. ", R^2)), type = "l")
+plot(1 : 5, reg.summary$cp, xlab = "Number of predictors", ylab = expression(C[p]), type = "l")
+plot(1 : 5, reg.summary$bic, xlab = "Number of predictors", ylab = "BIC", type = "l")
+pander(reg.summary$outmat)
+``` 
+
+Optimal models: 
+
+BIC: 5 predictors (all predictors).
+
+Adjusted $R^2$ and $C_p$: 5 predictors (all predictors).
+
+    d. **(4 marks)** Now carry out best subset selection using 50 repetitions of 10-fold cross-validation and the criterion of test MSE.  Focussing on the top 5 models in terms of test MSE, which predictors would be included in the best model selected using this approach?  Why?
+    
+```{r}
+library(caret)
+library(foreach)
+library(doParallel)
+
+set.seed(0)
+
+variable.indices <- 1 : 5
+
+all.comb <- expand.grid(as.data.frame(matrix(rep(0 : 1, length(variable.indices)), nrow = 2)))[-1, ]
+
+nclust <- makeCluster(detectCores() * 0.75) 
+registerDoParallel(nclust)
+
+folds <- 10
+
+reps <- 50
+
+fitControl <- trainControl(method = "repeatedcv", number = folds,
+repeats = reps, seeds = 1 : (folds * reps + 1), savePredictions = TRUE)
+
+all.model.fits.rep.cv <- foreach(i = 1 : nrow(all.comb), .packages = "caret") %dopar% 
+{
+  model.equation <- as.formula(paste("scaled_sound_pressure ~", 
+  paste(names(sound)[variable.indices][all.comb[i,] == 1], collapse = " + "))) 
+  train(model.equation, data = sound, method = "lm", trControl = fitControl)
+}
+
+stopCluster(nclust)
+
+MSE.extract <- function(x)
+{
+  return(as.numeric(x$results[2])^2)
+}
+
+MSE.rep.cv <- sapply(all.model.fits.rep.cv, MSE.extract)
+
+best.models <- matrix(NA, nrow = 10, ncol = length(variable.indices), 
+                      dimnames = list(NULL, names(sound)[variable.indices]))
+
+for(i in 1 : 10) 
+{
+best.models[i, ] <- all.comb[order(MSE.rep.cv)[i], ] == 1 
+}
+
+order(MSE.rep.cv)[1 : 10]
+MSE.rep.cv[order(MSE.rep.cv)[1 : 10]]
+
+pander(best.models)
+
+dotplot(resamples(all.model.fits.rep.cv), metric = "RMSE")
+
+MSE.differences <- diff(resamples(all.model.fits.rep.cv), adjustment = "bonferroni")
+
+benchmark.experiment <- summary(MSE.differences)$table$RMSE
+
+pander(benchmark.experiment[sort(order(MSE.rep.cv)[1 : 10]),
+sort(order(MSE.rep.cv)[1 : 10])])
+``` 
+Model minimising test MSE: Model 31, consisting of 5 predictors (all predictors). 
+Estimated test MSE of 23.15802.
+
+Bonferroni-adjusted p-values comparing this model with the other top 10 models 
+are all significant, with extremely small p-values.
+    
+    e. **(3 marks)** Finally, use 50 repetitions of 10-fold cross-validation to find the optimal number of components if using principal component regression to predict the scaled sound pressure.
+    
+```{r}
+set.seed(0)
+
+variable.indices <- 1 : 5
+
+all.comb <- expand.grid(as.data.frame(matrix(rep(0 : 1, length(variable.indices)), nrow = 2)))[-1, ]
+ 
+nclust <- makeCluster(detectCores() * 0.75) 
+registerDoParallel(nclust)
+
+folds <- 10
+ 
+reps <- 50
+
+fitControl <- trainControl(method = "repeatedcv", number = folds,
+                           repeats = reps, seeds = 1 : (folds * reps + 1), savePredictions = TRUE)
+
+tuneGrid <- expand.grid(ncomp = 1:5)
+
+pcr_model <- train(scaled_sound_pressure ~ .,
+                   data = sound,
+                   method = "pcr",
+                   preProc = c("center", "scale"),
+                   tuneGrid = tuneGrid,
+                   trControl = fitControl)
+ 
+stopCluster(nclust)
+
+plot(pcr_model)
+
+mse_table <- cbind(PCs = tuneGrid$ncomp, 
+                   MSE = (pcr_model$results$RMSE)^2)
+pander(mse_table)
+
+summary(pcr_model$finalModel)
+``` 
+Optimal model: 5PCs with an estimated test MSE of 23.16.
+    
+    f. **(5 marks)** Compare the three different methods used for model selection in parts (c), (d), and (e):
+    
+        * best subset selection using an exhaustive model search using `regsubsets` and the criteria of adjusted $R^{2}$, the $C_{p}$ statistics, and/or BIC;
+        * best subset selection using an exhaustive model search using 50 repetitions of 10-fold cross-validation and the criterion of test MSE; and
+        * principal component regression using 50 repetitions of 10-fold cross-validation and the criterion of test MSE.
+        
+        Briefly explain the relative advantages and disadvantages of the three methods and when we would prefer that particular method.  Explain which method's results you would likely prefer here and why?
+        
+**Exhaustive model search using 'regsubsets':** The advantage of an exhaustive 
+model search using 'regsubsets' and the criteria of BIC, adjusted $R^2$ or $C_p$ 
+is that is is cheaper and easier computationally as appose to an exhaustive model 
+search using 50 repetitions of 10-fold cross-validation and the criterion of test MSE. 
+It is still not as cheap as principal component regression. However unlike principal 
+component regression, it still allows for a reduction in the number of predictors, 
+which is an advantage when it is expensive or time consuming to collect data on 
+the predictors under consideration.
+
+**Exhaustive model search using 50 repetitions of 10-fold cross-validation:** The advantage 
+of an exhaustive model search using 50 repetitions of 10-fold cross-validation and the 
+criterion of test MSE is, as compared to using 'regsubsets' and the criteria of BIC, 
+adjusted $R^2$ or $C_p$, the approach uses non-overlapping data in the model 
+fitting and model assessment, so it provides a less biased estimate of the models
+performance for future data. BIC, adjusted $R^2$ or $C_p$ all assess 
+model performance for the same data used to fit a model and it's not guaranteed 
+that this set of predictors will be best in predicting future data. The disadvantage 
+of an exhaustive model search using 50 repetitions of 10-fold cross-validation is that it 
+is the most computationally taxing.
+
+**Principal component regression:** The advantage of principal component regression 
+using 50 repetitions of 10-fold cross-validation and the criterion of test MSE is 
+that it is one of the most efficient computationally. It does not reduce the number 
+of variables as each principal component is constructed using each of the original 
+5 predictors. Although, it only requires consideration of 5 candidate models rather 
+than 2^5-1=31 like the exhaustive model search approaches. Like an 
+exhaustive model search using 50 repetitions of 10-fold cross-validation principal 
+component regression models are assessed using criterion of test MSE, which can be 
+a better criterion to BIC, adjusted $R^2$ or $C_p$. The disadvantage of principal 
+competent regression is that it always requires data on the full sets of predictors 
+used in producing the principal components.
+
+**Prefered method:** Points could me made for either the model selected based on 
+an exhaustive model search using 50 repetitions of 10-fold cross-validation or 
+principal components regression. The advantage of exhaustive model search using 
+50 repetitions of 10-fold cross-validation is that is allows for a reduction in 
+the variables required to produce a prediction of strength and it provides a good 
+understanding of how each of the variables contribute to the prediction. Principal 
+component regression produces pretty much the same lowest estimate test MSE as 
+Exhaustive model search using 50 repetitions of 10-fold cross-validation. So the 
+accuracy of the two are on par, even if it may not be as straightforward to back 
+out how changes in any particular variable may contribute to a change in the prediction.
+
+Given the better interpretability and implications for being able to improve the strength 
+of the model when using the original predictors rather than principal components. 
+I would use Exhaustive model search using 50 repetitions of 10-fold cross-validation.
+
+**Assignment total: 42 marks**
